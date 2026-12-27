@@ -1,1 +1,4 @@
 #include "Base-macOS.xcconfig"
+#include "Debug.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = com.hgswift.MultiPlatformApp.macos.tests

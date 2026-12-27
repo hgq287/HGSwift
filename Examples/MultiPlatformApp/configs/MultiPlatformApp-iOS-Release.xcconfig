@@ -1,3 +1,4 @@
 #include "Base-iOS.xcconfig"
+#include "Release.xcconfig"
 
-PRODUCT_BUNDLE_IDENTIFIER = com.examples.MultiPlatformApp
+PRODUCT_BUNDLE_IDENTIFIER = com.hgswift.MultiPlatformApp.ios

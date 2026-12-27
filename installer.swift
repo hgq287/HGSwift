@@ -1,166 +1,213 @@
-#!/usr/bin/env xcrun swift
+#!/usr/bin/env swift
 
 import Foundation
 
-var TPLProjectName = ""
-
-let arguments: Array = CommandLine.arguments
-let templateName = arguments[2]
-
-switch templateName {
-case "Template":
-    TPLProjectName = "TPLProjectName"
-    break
-default:
-    break
-    
+struct InstallerOptions {
+    var templateDir: String = "Template"
+    var projectName: String?
+    var bundleID: String?
+    var author: String?
+    var organization: String?
+    var copyright: String?
+    var outputDir: String = "Out"
+    var skipXcodeGen: Bool = false
 }
 
-let TPLAuthor = "TPLAuthor"
-var TPLBundleIdentifier = "com.hgswift.\(TPLProjectName)"
-let TPLAuthorWebsite = "TPLAuthorWebsite"
-let TPLUserName = "TPLUserName"
-let TPLOrganizationName = "TPLOrganizationName"
-let TPLCopyright = "Copyright © 2025"
+func printUsage() {
+    print("""
+    Usage: swift installer.swift [options]
 
-var projectName = "HGSwift"
-var bundleIdentifier = "com.hgswift.HGSwift"
-var author = "HGSwift"
-var authorWebsite = "https://hgq287.github.io/"
-var userName = "hgswift"
-var organizationName = "HGSwift"
-var copyright = "Copyright © 2025"
+    Options:
+      --name <Name>            Project name (letters and numbers, e.g. MyApp)
+      --bundle-id <ID>         Base bundle identifier (e.g. com.example.MyApp)
+      --author <Name>          Author name
+      --org <Name>             Organization name
+      --copyright <Text>       Copyright notice
+      --output <Dir>           Output directory (default: Out)
+      --template <Dir>         Template folder (default: Template)
+      --skip-xcodegen          Skip running xcodegen generate
+      -h, --help               Show this help message
+    """)
+}
 
-var out = "Out"
+func parseArgs(_ args: [String]) -> InstallerOptions {
+    var options = InstallerOptions()
+    var index = 1
 
-let fileManager = FileManager.default
-
-let runScriptPathURL = NSURL(fileURLWithPath: fileManager.currentDirectoryPath, isDirectory: true)
-let currentScriptPathURL = NSURL(fileURLWithPath: NSURL(fileURLWithPath: CommandLine.arguments[0], relativeTo: runScriptPathURL as URL).deletingLastPathComponent!.path, isDirectory: true)
-let projectTemplateForlderURL = NSURL(fileURLWithPath: templateName, relativeTo: currentScriptPathURL as URL)
-var newProjectFolderPath = ""
-let ignoredFiles = [".DS_Store", "UserInterfaceState.xcuserstate", "Pods", "Carthage", "build", "ed25519_sign", "background.png", "assets.sketch", "launch-screen.sketch", "default.profraw", "app-icon.sketch"]
-
-extension NSURL {
-    var fileName: String {
-        var fileName: AnyObject?
-        try! getResourceValue(&fileName, forKey: URLResourceKey.nameKey)
-        return fileName as! String
-    }
-    
-    var isDirectory: Bool {
-        var isDirectory: AnyObject?
-        try! getResourceValue(&isDirectory, forKey: URLResourceKey.isDirectoryKey)
-        return isDirectory as! Bool
-    }
-    
-    func renameIfNeeded() {
-        if let _ = fileName.range(of: TPLProjectName) {
-            let renamedFileName = fileName.replacingOccurrences(of: TPLProjectName, with: projectName)
-            try! FileManager.default.moveItem(at: self as URL, to: NSURL(fileURLWithPath: renamedFileName, relativeTo: deletingLastPathComponent) as URL)
+    while index < args.count {
+        let arg = args[index]
+        func nextValue() -> String {
+            guard index + 1 < args.count else {
+                fputs("Missing value for \(arg)\n", stderr)
+                exit(1)
+            }
+            index += 1
+            return args[index]
         }
-    }
-    
-    func updateContent() {
-        guard let path = path, let content = try? String(contentsOfFile: path, encoding: String.Encoding.utf8) else {
-            print("ERROR READING: \(self)")
-            return
+
+        switch arg {
+        case "--name":
+            options.projectName = nextValue()
+        case "--bundle-id":
+            options.bundleID = nextValue()
+        case "--author":
+            options.author = nextValue()
+        case "--org":
+            options.organization = nextValue()
+        case "--copyright":
+            options.copyright = nextValue()
+        case "--output":
+            options.outputDir = nextValue()
+        case "--template", "-template":
+            options.templateDir = nextValue()
+        case "--skip-xcodegen":
+            options.skipXcodeGen = true
+        case "-h", "--help":
+            printUsage()
+            exit(0)
+        default:
+            fputs("Unknown option: \(arg)\n", stderr)
+            printUsage()
+            exit(1)
         }
-        var newContent = content.replacingOccurrences(of: TPLProjectName, with: projectName)
-        newContent = newContent.replacingOccurrences(of: TPLBundleIdentifier, with: bundleIdentifier)
-        newContent = newContent.replacingOccurrences(of: TPLAuthor, with: author)
-        newContent = newContent.replacingOccurrences(of: TPLUserName, with: userName)
-        newContent = newContent.replacingOccurrences(of: TPLAuthorWebsite, with: authorWebsite)
-        newContent = newContent.replacingOccurrences(of: TPLOrganizationName, with: organizationName)
-        newContent = newContent.replacingOccurrences(of: TPLCopyright, with: copyright)
-        try! newContent.write(to: self as URL, atomically: true, encoding: String.Encoding.utf8)
+        index += 1
+    }
+
+    return options
+}
+
+func prompt(_ label: String, defaultValue: String) -> String {
+    print("\n> \(label) [\(defaultValue)]: ", terminator: "")
+    fflush(stdout)
+    guard let line = readLine()?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else {
+        return defaultValue
+    }
+    return line
+}
+
+func isValidProjectName(_ name: String) -> Bool {
+    guard let first = name.first, first.isLetter else { return false }
+    return name.allSatisfy { $0.isLetter || $0.isNumber }
+}
+
+func runCommand(_ executable: String, arguments: [String], in directory: URL) -> Int32 {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    process.arguments = [executable] + arguments
+    process.currentDirectoryURL = directory
+    do {
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
+    } catch {
+        return -1
     }
 }
 
-func printLogs<T>(_ message: T)  {
-    print("Logs: \(message)")
-}
+let fm = FileManager.default
+var options = parseArgs(CommandLine.arguments)
 
-func printErrorLogsAndExit<T>(logs message: T) {
-    print("ErrorLogs: \(message)")
+let currentDir = URL(fileURLWithPath: fm.currentDirectoryPath, isDirectory: true)
+let templateURL = currentDir.appendingPathComponent(options.templateDir, isDirectory: true)
+
+guard fm.fileExists(atPath: templateURL.path) else {
+    fputs("Error: Template folder not found at \(templateURL.path)\n", stderr)
     exit(1)
 }
 
-func checkThatProjectForlderCanBeCreated(projectURL: NSURL){
-    var isDirectory: ObjCBool = true
-    if fileManager.fileExists(atPath: projectURL.path!, isDirectory: &isDirectory) {
-        
-        printErrorLogsAndExit(logs: "\(String(describing:projectName)) \(String(describing:(isDirectory.boolValue ? "folder already" : "file"))) exists in \(String(describing:runScriptPathURL.path)) directory, please delete it and try again")
-        
+let projectName = options.projectName ?? prompt("Project Name", defaultValue: "MyApp")
+guard isValidProjectName(projectName) else {
+    fputs("Error: Project name '\(projectName)' must start with a letter and contain only letters and numbers.\n", stderr)
+    exit(1)
+}
+
+let bundleID = options.bundleID ?? prompt("Bundle Identifier", defaultValue: "com.hgswift.\(projectName)")
+let author = options.author ?? prompt("Author", defaultValue: "Hg Q")
+let organization = options.organization ?? prompt("Organization", defaultValue: "HGSwift")
+let year = Calendar.current.component(.year, from: Date())
+let copyright = options.copyright ?? prompt("Copyright", defaultValue: "Copyright © \(year) \(author)")
+
+let outputBaseURL = options.outputDir.hasPrefix("/")
+    ? URL(fileURLWithPath: options.outputDir, isDirectory: true)
+    : currentDir.appendingPathComponent(options.outputDir, isDirectory: true)
+let destinationURL = outputBaseURL.appendingPathComponent(projectName, isDirectory: true)
+
+if fm.fileExists(atPath: destinationURL.path) {
+    fputs("Error: Destination already exists at \(destinationURL.path). Remove it or choose another output folder.\n", stderr)
+    exit(1)
+}
+
+do {
+    try fm.createDirectory(at: outputBaseURL, withIntermediateDirectories: true)
+    try fm.copyItem(at: templateURL, to: destinationURL)
+} catch {
+    fputs("Error copying template: \(error.localizedDescription)\n", stderr)
+    exit(1)
+}
+
+let replacements: [(String, String)] = [
+    ("TPLProjectName", projectName),
+    ("TPLBundleID", bundleID),
+    ("TPLAuthor", author),
+    ("TPLOrganization", organization),
+    ("TPLCopyright", copyright)
+]
+
+let ignoredNames: Set<String> = [".DS_Store", ".build", ".swiftpm", "DerivedData", "xcuserdata"]
+let binaryExtensions: Set<String> = ["png", "jpg", "jpeg", "icns", "pdf", "sqlite"]
+
+var directoriesToRename: [URL] = []
+
+if let enumerator = fm.enumerator(at: destinationURL, includingPropertiesForKeys: [.isDirectoryKey]) {
+    for case let fileURL as URL in enumerator {
+        if ignoredNames.contains(fileURL.lastPathComponent) {
+            enumerator.skipDescendants()
+            continue
+        }
+
+        let isDir = (try? fileURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        if isDir {
+            if fileURL.lastPathComponent.contains("TPLProjectName") {
+                directoriesToRename.append(fileURL)
+            }
+            continue
+        }
+
+        if !binaryExtensions.contains(fileURL.pathExtension.lowercased()),
+           var content = try? String(contentsOf: fileURL, encoding: .utf8) {
+            var changed = false
+            for (token, value) in replacements where content.contains(token) {
+                content = content.replacingOccurrences(of: token, with: value)
+                changed = true
+            }
+            if changed {
+                try? content.write(to: fileURL, atomically: true, encoding: .utf8)
+            }
+        }
+
+        if fileURL.lastPathComponent.contains("TPLProjectName") {
+            let newName = fileURL.lastPathComponent.replacingOccurrences(of: "TPLProjectName", with: projectName)
+            let newURL = fileURL.deletingLastPathComponent().appendingPathComponent(newName)
+            try? fm.moveItem(at: fileURL, to: newURL)
+        }
     }
 }
 
-func shell(args: String...) -> (output: String, exitCode: Int32) {
-    let task = Process()
-    task.launchPath = "/usr/bin/env"
-    task.arguments = args
-    task.currentDirectoryPath = newProjectFolderPath
-    let pipe = Pipe()
-    task.standardOutput = pipe
-    task.launch()
-    task.waitUntilExit()
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    let output = String(decoding: data, as: UTF8.self)
-    return (output, task.terminationStatus)
+for dirURL in directoriesToRename.reversed() {
+    let newName = dirURL.lastPathComponent.replacingOccurrences(of: "TPLProjectName", with: projectName)
+    let newURL = dirURL.deletingLastPathComponent().appendingPathComponent(newName)
+    try? fm.moveItem(at: dirURL, to: newURL)
 }
 
-func prompt(_ message: String, _ defaultValue: String) -> String {
-  print("\n> \(message) (or press Enter to use \(defaultValue))")
-  let line = readLine()
-  return line == nil || line == "" ? defaultValue : line!
+print("\nCreated \(projectName) at \(destinationURL.path)")
+
+if !options.skipXcodeGen {
+    let status = runCommand("xcodegen", arguments: ["generate"], in: destinationURL)
+    if status == 0 {
+        print("Generated \(projectName).xcodeproj with XcodeGen.")
+    } else {
+        print("Skipped XcodeGen (not installed or failed). Run 'xcodegen generate' inside \(destinationURL.path).")
+    }
 }
 
-projectName = prompt("Project Name", projectName)
-bundleIdentifier = prompt("Bundle Identifier", bundleIdentifier)
-author = prompt("Author", author)
-organizationName = prompt("Organizer", organizationName)
-copyright = prompt("Copyright", copyright)
-
-let out_path = out + "/" + projectName;
-
-// create output folder
-let putFolderURL = NSURL(fileURLWithPath: out, relativeTo: runScriptPathURL as URL);
-do {
-    try fileManager.createDirectory(atPath: putFolderURL.path!, withIntermediateDirectories: true, attributes: nil)
-} catch {
-    print(error.localizedDescription)
-}
-
-// Check if folder already exists
-let newProjectFolderURL = NSURL(fileURLWithPath: out_path, relativeTo: runScriptPathURL as URL)
-
-
-newProjectFolderPath = newProjectFolderURL.path!
-checkThatProjectForlderCanBeCreated(projectURL: newProjectFolderURL)
-
-// Copy template folder to a new folder
-do {
-   try fileManager.copyItem(at: projectTemplateForlderURL as URL, to: newProjectFolderURL as URL)
-} catch let error as NSError {
-    printErrorLogsAndExit(logs: error)
-}
-
-// rename files/Folders and update content
- let enumerator = fileManager.enumerator(at: newProjectFolderURL as URL, includingPropertiesForKeys: [.nameKey, .isDirectoryKey], options: [], errorHandler: nil)!
- var directories = [NSURL]()
- print("\nCreated \(projectName) ...")
- while let fileURL = enumerator.nextObject() as? NSURL {
-     guard !ignoredFiles.contains(fileURL.fileName) else { continue }
-     if fileURL.isDirectory {
-       directories.append(fileURL)
-     }
-     else {
-       fileURL.updateContent()
-       fileURL.renameIfNeeded()
-     }
- }
-
- for fileURL in directories.reversed() {
-   fileURL.renameIfNeeded()
- }
-
+print("Done! Run 'cd \(destinationURL.path)/Packages && swift test' to verify unit tests.")

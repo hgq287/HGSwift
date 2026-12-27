@@ -1,0 +1,2 @@
+API_ENVIRONMENT = mock
+API_BASE_URL = http:/$()/localhost:4010

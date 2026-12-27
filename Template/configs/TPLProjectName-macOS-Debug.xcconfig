@@ -1,9 +1,4 @@
 #include "Base-macOS.xcconfig"
+#include "Debug.xcconfig"
 
-PRODUCT_BUNDLE_IDENTIFIER = com.hgswift.TPLProjectName
-
-DATABASE_NAME = TPLProjectName.sqlite
-DATABASE_KEY = test@123
-
-API_BASE_URL = http:/$()/localhost:4106
-API_NAMESPACE = v1
+PRODUCT_BUNDLE_IDENTIFIER = TPLBundleID.macos

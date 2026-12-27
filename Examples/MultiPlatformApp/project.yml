@@ -2,16 +2,17 @@ name: MultiPlatformApp
 options:
   minimumXcodeGenVersion: 2.42.0
   createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+
 packages:
-  Alamofire:
-    url: https://github.com/Alamofire/Alamofire.git
-    majorVersion: 5.10.2
-  GRDB:
-    url: https://github.com/groue/GRDB.swift.git
-    branch: master
+  AppModules:
+    path: Packages
+
 targets:
   MultiPlatformApp-iOS:
-    platform: iOS 
+    platform: iOS
     type: application
     sources:
       - MultiPlatformApp/iOS
@@ -20,15 +21,17 @@ targets:
       Release: configs/MultiPlatformApp-iOS-Release.xcconfig
     entitlements:
       path: MultiPlatformApp/iOS/MultiPlatformApp.entitlements
-    dependencies:
-      - target: Shared
     settings:
       base:
         INFOPLIST_FILE: MultiPlatformApp/iOS/Info.plist
+    dependencies:
+      - package: AppModules
+        product: AppShared
     scheme:
-      environmentVariables:
-        ENABLE_SIGNPOST: YES
-  #macOS application
+      testTargets:
+        - MultiPlatformApp-iOSTests
+      gatherCoverageData: true
+
   MultiPlatformApp-macOS:
     platform: macOS
     type: application
@@ -43,41 +46,25 @@ targets:
       base:
         INFOPLIST_FILE: MultiPlatformApp/macOS/Info.plist
     dependencies:
-      - target: Shared
+      - package: AppModules
+        product: AppShared
     scheme:
-      environmentVariables:
-        ENABLE_SIGNPOST: YES
+      testTargets:
+        - MultiPlatformApp-macOSTests
+      gatherCoverageData: true
 
-  # Framework Targets
-  Shared:
-    platform: macOS
-    type: framework
-    sources:
-      - Shared
+  MultiPlatformApp-iOSTests:
+    platform: iOS
+    type: bundle.unit-test
     configFiles:
-      Debug: configs/Shared-Debug.xcconfig
-      Release: configs/Shared-Release.xcconfig
-    dependencies:
-      - target: MultiPlatformAppCore
-    settings:
-      base:
-        SUPPORTED_PLATFORMS: "macosx iphoneos iphonesimulator appletvos appletvsimulator watchos watchsimulator xros xrsimulator"
-  MultiPlatformAppCore:
-    platform: macOS
-    type: framework
+      Debug: configs/MultiPlatformApp-iOSTests.xcconfig
     sources:
-      - MultiPlatformAppCore
-    configFiles:
-      Debug: configs/MultiPlatformAppCore-Debug.xcconfig
-      Release: configs/MultiPlatformAppCore-Release.xcconfig
+      - Tests/MultiPlatformApp-iOSTests
     dependencies:
-      - package: Alamofire
-      - package: GRDB 
-    settings:
-      base:
-        SUPPORTED_PLATFORMS: "macosx iphoneos iphonesimulator appletvos appletvsimulator watchos watchsimulator xros xrsimulator"
-      
-  #Test Targets
+      - target: MultiPlatformApp-iOS
+      - package: AppModules
+        product: Core
+
   MultiPlatformApp-macOSTests:
     platform: macOS
     type: bundle.unit-test
@@ -87,46 +74,5 @@ targets:
       - Tests/MultiPlatformApp-macOSTests
     dependencies:
       - target: MultiPlatformApp-macOS
-    scheme:
-      testTargets:
-        - MultiPlatformApp-macOSTests
-      gatherCoverageData: true
-  MultiPlatformApp-iOSTests:
-    platform: macOS
-    type: bundle.unit-test
-    configFiles:
-      Debug: configs/MultiPlatformApp-iOSTests.xcconfig
-    sources:
-      - Tests/MultiPlatformApp-iOSTests
-    dependencies:
-      - target: MultiPlatformApp-iOS
-    scheme:
-      testTargets:
-        - MultiPlatformApp-iOSTests
-      gatherCoverageData: true
-  SharedTests:
-    platform: macOS
-    type: bundle.unit-test
-    configFiles:
-      Debug: configs/SharedTests.xcconfig
-    sources:
-      - Tests/SharedTests
-    dependencies:
-      - target: Shared
-    scheme:
-      testTargets:
-        - SharedTests
-      gatherCoverageData: true
-  MultiPlatformAppCoreTests:
-    platform: macOS
-    type: bundle.unit-test
-    configFiles:
-      Debug: configs/MultiPlatformAppCoreTests.xcconfig
-    sources:
-      - Tests/MultiPlatformAppCoreTests
-    dependencies:
-      - target: MultiPlatformAppCore
-    scheme:
-      testTargets:
-        - MultiPlatformAppCoreTests
-      gatherCoverageData: true
+      - package: AppModules
+        product: Core

@@ -1,1 +1,4 @@
 #include "Base-iOS.xcconfig"
+#include "Debug.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = TPLBundleID.ios.tests

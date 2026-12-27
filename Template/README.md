@@ -1,55 +1,40 @@
-# Swift Template
-Welcome to Swift Template, an useful project structure for creating effectively swift applications.
+# TPLProjectName
 
-[![Carthage compatible](https://img.shields.io/badge/Carthage-Compatible-brightgreen.svg?style=flat)](https://github.com/Carthage/Carthage)
-![Xcode 10.2+](https://img.shields.io/badge/Xcode-10.2%2B-blue.svg)
-![iOS 12.2+](https://img.shields.io/badge/iOS-12.2%2B-blue.svg)
-![Swift 5.0+](https://img.shields.io/badge/Swift-5.0%2B-orange.svg)
+Multi-platform SwiftUI app for **iOS** and **macOS**, generated from **HGSwift**.
 
-# Features
+## Requirements
 
-# Building Projects
-**Setup Carthage:**
+- Xcode 16+ (Swift 6)
+- iOS 17.0+ / macOS 14.0+
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
 
-Install the latest version of Carthage.
-```sh
-brew install carthage
-```
-Run following to build dependency frameworks.
-```sh
-carthage update
-```
-**Generate xcodeproj**
+## Getting Started
 
-Install the latest version of [XCodeGen](https://github.com/yonaskolb/XcodeGen)
+1. Generate the Xcode project:
 
-Then generate xcodeproj.
-```sh
-xcodegen
+```bash
+make generate
 ```
 
-Open the xcodeproj, build and run.
+2. Open `TPLProjectName.xcodeproj`, select `TPLProjectName-iOS` or `TPLProjectName-macOS`, and run.
 
-# License
+In Debug mode, the app runs in **Mock** environment by default. Sign in with:
+- **Username:** `demo`
+- **Password:** `password123`
 
-MIT License
+## Running Tests
 
-Copyright (c) 2025 Hg Q. https://hgq287.com. All rights reserved.
+```bash
+make test
+```
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+## Project Structure
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+- `TPLProjectName/iOS` and `TPLProjectName/macOS` — thin app entry points, assets, and entitlements.
+- `Packages/` — local Swift Packages organized by Clean Architecture layers (`Domain`, `Core`, `Data`, `DesignSystem`, `AuthFeature`, `HomeFeature`, `SettingsFeature`, `AppShared`).
+- `configs/` — layered `.xcconfig` files for Debug and Release environments.
+- `Tests/` — app-level unit test bundles.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+## License
+
+TPLCopyright. All rights reserved.

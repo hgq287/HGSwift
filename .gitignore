@@ -1,3 +1,12 @@
 # Miscellaneous
 Out
 *.log
+.DS_Store
+
+# Xcode & SwiftPM
+*.xcodeproj
+*.xcworkspace
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/

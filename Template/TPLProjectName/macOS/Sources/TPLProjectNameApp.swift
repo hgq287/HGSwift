@@ -1,20 +1,20 @@
-//
-//  TPLProjectNameApp.swift
-//  TPLProjectName
-//
-//  Created by TPLAuthor on 20/4/25.
-//
-
 import SwiftUI
+import Core
+import AppShared
 
 @main
 struct TPLProjectNameApp: App {
-    @StateObject private var appState = AppState()
-    
+    @State private var container: DependencyContainer
+
+    init() {
+        let config = AppConfig.fromBundle()
+        self._container = State(initialValue: DependencyContainer.makeDefault(config: config))
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environmentObject(appState)
+            RootView(container: container)
+                .frame(minWidth: 720, minHeight: 480)
         }
     }
 }

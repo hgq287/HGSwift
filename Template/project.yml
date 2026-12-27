@@ -2,16 +2,17 @@ name: TPLProjectName
 options:
   minimumXcodeGenVersion: 2.42.0
   createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+
 packages:
-  Alamofire:
-    url: https://github.com/Alamofire/Alamofire.git
-    majorVersion: 5.10.2
-  GRDB:
-    url: https://github.com/groue/GRDB.swift.git
-    branch: master
+  AppModules:
+    path: Packages
+
 targets:
   TPLProjectName-iOS:
-    platform: iOS 
+    platform: iOS
     type: application
     sources:
       - TPLProjectName/iOS
@@ -20,15 +21,17 @@ targets:
       Release: configs/TPLProjectName-iOS-Release.xcconfig
     entitlements:
       path: TPLProjectName/iOS/TPLProjectName.entitlements
-    dependencies:
-      - target: Shared
     settings:
       base:
         INFOPLIST_FILE: TPLProjectName/iOS/Info.plist
+    dependencies:
+      - package: AppModules
+        product: AppShared
     scheme:
-      environmentVariables:
-        ENABLE_SIGNPOST: YES
-  #macOS application
+      testTargets:
+        - TPLProjectName-iOSTests
+      gatherCoverageData: true
+
   TPLProjectName-macOS:
     platform: macOS
     type: application
@@ -43,41 +46,25 @@ targets:
       base:
         INFOPLIST_FILE: TPLProjectName/macOS/Info.plist
     dependencies:
-      - target: Shared
+      - package: AppModules
+        product: AppShared
     scheme:
-      environmentVariables:
-        ENABLE_SIGNPOST: YES
+      testTargets:
+        - TPLProjectName-macOSTests
+      gatherCoverageData: true
 
-  # Framework Targets
-  Shared:
-    platform: macOS
-    type: framework
-    sources:
-      - Shared
+  TPLProjectName-iOSTests:
+    platform: iOS
+    type: bundle.unit-test
     configFiles:
-      Debug: configs/Shared-Debug.xcconfig
-      Release: configs/Shared-Release.xcconfig
-    dependencies:
-      - target: TPLProjectNameCore
-    settings:
-      base:
-        SUPPORTED_PLATFORMS: "macosx iphoneos iphonesimulator appletvos appletvsimulator watchos watchsimulator xros xrsimulator"
-  TPLProjectNameCore:
-    platform: macOS
-    type: framework
+      Debug: configs/TPLProjectName-iOSTests.xcconfig
     sources:
-      - TPLProjectNameCore
-    configFiles:
-      Debug: configs/TPLProjectNameCore-Debug.xcconfig
-      Release: configs/TPLProjectNameCore-Release.xcconfig
+      - Tests/TPLProjectName-iOSTests
     dependencies:
-      - package: Alamofire
-      - package: GRDB 
-    settings:
-      base:
-        SUPPORTED_PLATFORMS: "macosx iphoneos iphonesimulator appletvos appletvsimulator watchos watchsimulator xros xrsimulator"
-      
-  #Test Targets
+      - target: TPLProjectName-iOS
+      - package: AppModules
+        product: Core
+
   TPLProjectName-macOSTests:
     platform: macOS
     type: bundle.unit-test
@@ -87,46 +74,5 @@ targets:
       - Tests/TPLProjectName-macOSTests
     dependencies:
       - target: TPLProjectName-macOS
-    scheme:
-      testTargets:
-        - TPLProjectName-macOSTests
-      gatherCoverageData: true
-  TPLProjectName-iOSTests:
-    platform: macOS
-    type: bundle.unit-test
-    configFiles:
-      Debug: configs/TPLProjectName-iOSTests.xcconfig
-    sources:
-      - Tests/TPLProjectName-iOSTests
-    dependencies:
-      - target: TPLProjectName-iOS
-    scheme:
-      testTargets:
-        - TPLProjectName-iOSTests
-      gatherCoverageData: true
-  SharedTests:
-    platform: macOS
-    type: bundle.unit-test
-    configFiles:
-      Debug: configs/SharedTests.xcconfig
-    sources:
-      - Tests/SharedTests
-    dependencies:
-      - target: Shared
-    scheme:
-      testTargets:
-        - SharedTests
-      gatherCoverageData: true
-  TPLProjectNameCoreTests:
-    platform: macOS
-    type: bundle.unit-test
-    configFiles:
-      Debug: configs/TPLProjectNameCoreTests.xcconfig
-    sources:
-      - Tests/TPLProjectNameCoreTests
-    dependencies:
-      - target: TPLProjectNameCore
-    scheme:
-      testTargets:
-        - TPLProjectNameCoreTests
-      gatherCoverageData: true
+      - package: AppModules
+        product: Core

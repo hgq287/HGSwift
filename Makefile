@@ -1,20 +1,22 @@
 SHELL := /bin/bash
-CWD := $(shell cd -P -- '$(shell dirname -- "$0")' && pwd -P)
 
-echo:
-	@echo WELLCOME
-	@echo $(CWD)
-init_env:
-	brew install carthage
+.PHONY: help setup install test clean
+
+help:
+	@echo "HGSwift commands:"
+	@echo "  make setup    - Install XcodeGen via Homebrew"
+	@echo "  make install  - Create a new project interactively in Out/"
+	@echo "  make test     - Run unit tests for the Template Swift packages"
+	@echo "  make clean    - Remove generated projects in Out/"
+
+setup:
 	brew install xcodegen
+
 install:
-	@echo "Deleting old project files..."
-	rm -rf $(CWD)/Out/*
+	swift installer.swift
 
-	@echo "Current working directory: $(CWD)"
-	@echo "Creating Out directory..."
-	mkdir -p $(CWD)/Out
+test:
+	cd Template/Packages && swift test
 
-	@echo "Installing your project..."
-	swift -target arm64-apple-macosx15.0 installer.swift -template Template
-
+clean:
+	rm -rf Out
