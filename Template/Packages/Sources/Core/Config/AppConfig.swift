@@ -13,7 +13,7 @@ public struct AppConfig: Sendable, Equatable {
     public init(
         environment: AppEnvironment = .mock,
         apiBaseURL: URL = URL(string: "http://localhost:4010")!,
-        apiNamespace: String = "v1",
+        apiNamespace: String = "api/v1",
         databaseName: String = "TPLProjectName.sqlite",
         appVersion: String = "1.0.0",
         buildNumber: String = "1",
@@ -40,7 +40,7 @@ public struct AppConfig: Sendable, Equatable {
         let apiBaseURL = baseURLString.flatMap { $0.isEmpty ? nil : URL(string: $0) } ?? defaultURL
 
         let namespaceRaw = (info["API_NAMESPACE"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let apiNamespace = (namespaceRaw?.isEmpty == false) ? namespaceRaw! : "v1"
+        let apiNamespace = (namespaceRaw?.isEmpty == false) ? namespaceRaw! : "api/v1"
 
         let dbNameRaw = (info["DATABASE_NAME"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let databaseName = (dbNameRaw?.isEmpty == false) ? dbNameRaw! : "TPLProjectName.sqlite"

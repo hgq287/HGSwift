@@ -10,5 +10,10 @@
 	<string>$(API_NAMESPACE)</string>
 	<key>DATABASE_NAME</key>
 	<string>$(DATABASE_NAME)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

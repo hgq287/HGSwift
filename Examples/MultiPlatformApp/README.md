@@ -22,11 +22,15 @@ In Debug mode, the app runs in **Mock** environment by default. Sign in with:
 - **Username:** `demo`
 - **Password:** `password123`
 
-## Running Tests
+## Running Tests & Mock Backend
 
 ```bash
-make test
+make test           # Unit tests
+make mock           # Start stateful local mock server on http://localhost:4010
+make contract-test  # Run Swift contract tests against the local mock server
 ```
+
+See [mocks/README.md](mocks/README.md) for Postman collection import and error scenario headers.
 
 ## Project Structure
 

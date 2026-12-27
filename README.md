@@ -27,6 +27,7 @@ HGSwift/
     ├── configs/             # Layered .xcconfig files (Base, Debug, Release)
     ├── TPLProjectName/      # Thin iOS and macOS app entry points & assets
     ├── Tests/               # App-level smoke tests
+    ├── mocks/               # OpenAPI 3.1 spec, Postman collection, local mock server
     └── Packages/            # Local Swift Packages (Clean Architecture layers)
         ├── Package.swift
         ├── Sources/
@@ -88,6 +89,21 @@ Pick either the `MyApp-iOS` or `MyApp-macOS` scheme and run. In Debug mode, the 
 cd Out/MyApp/Packages
 swift test
 ```
+
+## Mock Backend & Postman
+
+Every project includes a realistic mock backend in `mocks/`:
+- `mocks/openapi.yaml` — OpenAPI 3.1 spec aligned with the Swift DTOs.
+- `mocks/postman/` — Postman Collection v2.1 (with saved success & error examples) and 5 environment files.
+- `mocks/server/server.mjs` — Stateful zero-dependency Node.js mock server on `http://localhost:4010`.
+
+```bash
+make mock           # Start local mock server on port 4010
+make mock-test      # Run Node smoke tests against the mock server
+make contract-test  # Run Swift contract tests against the live mock server
+```
+
+See [Template/mocks/README.md](Template/mocks/README.md) for Postman import and error-simulation details.
 
 ## Adding a New Feature
 

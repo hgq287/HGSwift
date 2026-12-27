@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.1.0] - 2026-12-26
+### Added
+- OpenAPI 3.1 specification (`mocks/openapi.yaml`) aligned with Swift DTOs and `/api/v1` routes.
+- Postman Collection v2.1 (`HGSwift-API-v1.postman_collection.json`) with saved success/error examples, token scripts, and 5 environment files.
+- Zero-dependency stateful Node.js local mock server (`mocks/server/server.mjs`) with JWT auth, refresh token rotation, items CRUD/pagination, and scenario headers (`x-mock-response-code`, `x-mock-response-name`, `x-mock-delay`).
+- Live Swift contract tests (`ContractTests.swift`) verifying `URLSessionHTTPClient`, `RemoteAuthRepository`, `RemoteItemRepository`, 401 refresh retry, and error mapping against the local mock server.
+- `NSAllowsLocalNetworking` in iOS and macOS `Info.plist` for seamless `localhost` mock connections.
+
 ## [2.0.0] - 2026-12-26
 ### Changed
 - Refactored template into Clean Architecture using local Swift Packages (`Domain`, `Core`, `Data`, `DesignSystem`, `AuthFeature`, `HomeFeature`, `SettingsFeature`, `AppShared`).

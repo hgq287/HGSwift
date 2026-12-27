@@ -26,7 +26,7 @@ public final class URLSessionHTTPClient: HTTPClient {
 
     public init(
         baseURL: URL,
-        apiNamespace: String = "v1",
+        apiNamespace: String = "api/v1",
         session: URLSession = .shared,
         tokenProvider: (any AuthTokenProvider)? = nil,
         logger: AppLogger = AppLogger(category: .network)
@@ -43,7 +43,21 @@ public final class URLSessionHTTPClient: HTTPClient {
         do {
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
-            decoder.dateDecodingStrategy = .iso8601
+            decoder.dateDecodingStrategy = .custom { decoder in
+                let container = try decoder.singleValueContainer()
+                let raw = try container.decode(String.self)
+                let withFraction = ISO8601DateFormatter()
+                withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                if let date = withFraction.date(from: raw) {
+                    return date
+                }
+                let standard = ISO8601DateFormatter()
+                standard.formatOptions = [.withInternetDateTime]
+                if let date = standard.date(from: raw) {
+                    return date
+                }
+                throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid ISO-8601 date: \(raw)")
+            }
             return try decoder.decode(T.self, from: data)
         } catch {
             logger.error("Decoding failed for \(endpoint.path): \(error.localizedDescription)")

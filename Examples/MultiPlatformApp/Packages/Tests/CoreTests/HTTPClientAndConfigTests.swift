@@ -50,7 +50,7 @@ struct HTTPClientAndConfigTests {
     func configDefaults() {
         let config = AppConfig.fromBundle(Bundle(for: StubURLProtocol.self))
         #expect(config.environment == .mock)
-        #expect(config.apiNamespace == "v1")
+        #expect(config.apiNamespace == "api/v1")
         #expect(!config.databaseName.isEmpty)
     }
 
@@ -61,7 +61,7 @@ struct HTTPClientAndConfigTests {
         let session = URLSession(configuration: configuration)
 
         StubURLProtocol.handler = { request in
-            #expect(request.url?.absoluteString == "https://api.example.com/v1/profile")
+            #expect(request.url?.absoluteString == "https://api.example.com/api/v1/profile")
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             let data = Data(#"{"user_name":"hgq"}"#.utf8)
             return (response, data)

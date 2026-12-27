@@ -39,9 +39,23 @@ public struct ItemDTO: Decodable, Sendable {
 
 public struct ItemsResponseDTO: Decodable, Sendable {
     public let items: [ItemDTO]
+    public let page: Int?
+    public let perPage: Int?
+    public let total: Int?
+    public let totalPages: Int?
 
-    public init(items: [ItemDTO]) {
+    public init(
+        items: [ItemDTO],
+        page: Int? = nil,
+        perPage: Int? = nil,
+        total: Int? = nil,
+        totalPages: Int? = nil
+    ) {
         self.items = items
+        self.page = page
+        self.perPage = perPage
+        self.total = total
+        self.totalPages = totalPages
     }
 }
 
