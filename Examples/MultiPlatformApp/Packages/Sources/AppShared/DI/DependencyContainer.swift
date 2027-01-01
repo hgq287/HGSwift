@@ -39,6 +39,8 @@ public final class DependencyContainer {
     public let logger: AppLogger
     public let router: AppRouter
     public let sessionStore: SessionStore
+    public let featureFlags: FeatureFlagStore
+    public let analytics: any AnalyticsTracker
 
     public let loginUseCase: LoginUseCase
     public let registerUseCase: RegisterUseCase
@@ -52,11 +54,15 @@ public final class DependencyContainer {
         config: AppConfig,
         authRepository: any AuthRepository,
         itemRepository: any ItemRepository,
-        tokenStore: any TokenStore
+        tokenStore: any TokenStore,
+        featureFlags: FeatureFlagStore = FeatureFlagStore(),
+        analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
     ) {
         self.config = config
         self.logger = AppLogger(subsystem: config.bundleIdentifier, category: .app)
         self.router = AppRouter()
+        self.featureFlags = featureFlags
+        self.analytics = analytics
 
         self.loginUseCase = LoginUseCase(authRepository: authRepository, tokenStore: tokenStore)
         self.registerUseCase = RegisterUseCase(authRepository: authRepository, tokenStore: tokenStore)
@@ -98,12 +104,23 @@ public final class DependencyContainer {
         let database = makeDatabase(config: config)
         let authRepository = RemoteAuthRepository(httpClient: httpClient)
         let itemRepository = RemoteItemRepository(httpClient: httpClient, database: database)
+        let featureFlags = FeatureFlagStore(
+            overrideStore: UserDefaultsFeatureFlagOverrideStore()
+        )
+        // Plug in third-party trackers (PostHog, Firebase, etc.) alongside ConsoleAnalyticsTracker.
+        let analytics = CompositeAnalyticsTracker(trackers: [
+            ConsoleAnalyticsTracker(
+                logger: AppLogger(subsystem: config.bundleIdentifier, category: .analytics)
+            )
+        ])
 
         return DependencyContainer(
             config: config,
             authRepository: authRepository,
             itemRepository: itemRepository,
-            tokenStore: tokenStore
+            tokenStore: tokenStore,
+            featureFlags: featureFlags,
+            analytics: analytics
         )
     }
 
@@ -113,12 +130,22 @@ public final class DependencyContainer {
         let database = makeDatabase(config: config)
         let authRepository = MockAuthRepository()
         let itemRepository = MockItemRepository(database: database)
+        let featureFlags = FeatureFlagStore(
+            overrideStore: UserDefaultsFeatureFlagOverrideStore()
+        )
+        let analytics = CompositeAnalyticsTracker(trackers: [
+            ConsoleAnalyticsTracker(
+                logger: AppLogger(subsystem: config.bundleIdentifier, category: .analytics)
+            )
+        ])
 
         return DependencyContainer(
             config: config,
             authRepository: authRepository,
             itemRepository: itemRepository,
-            tokenStore: tokenStore
+            tokenStore: tokenStore,
+            featureFlags: featureFlags,
+            analytics: analytics
         )
     }
 
@@ -130,14 +157,17 @@ public final class DependencyContainer {
             config: AppConfig(environment: .mock),
             authRepository: MockAuthRepository(simulatedDelayNanoseconds: 0),
             itemRepository: MockItemRepository(database: database),
-            tokenStore: tokenStore
+            tokenStore: tokenStore,
+            featureFlags: FeatureFlagStore(overrideStore: InMemoryFeatureFlagOverrideStore()),
+            analytics: NoOpAnalyticsTracker()
         )
     }
 
     public func makeLoginViewModel() -> LoginViewModel {
         LoginViewModel(
             loginUseCase: loginUseCase,
-            registerUseCase: registerUseCase
+            registerUseCase: registerUseCase,
+            analytics: analytics
         ) { [weak sessionStore] session in
             sessionStore?.didAuthenticate(session)
         }
@@ -147,7 +177,8 @@ public final class DependencyContainer {
         HomeViewModel(
             fetchItemsUseCase: fetchItemsUseCase,
             toggleFavoriteUseCase: toggleFavoriteUseCase,
-            createItemUseCase: createItemUseCase
+            createItemUseCase: createItemUseCase,
+            analytics: analytics
         )
     }
 

@@ -10,7 +10,8 @@
 
 import http from "node:http";
 import crypto from "node:crypto";
-import { URL } from "node:url";
+import path from "node:path";
+import { fileURLToPath, URL } from "node:url";
 
 const PORT = Number(process.env.PORT || 4010);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -480,7 +481,7 @@ export function createMockServer() {
 }
 
 // Start server when run directly
-const isMain = process.argv[1] && new URL(import.meta.url).pathname === process.argv[1];
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const server = createMockServer();
   server.listen(PORT, HOST, () => {

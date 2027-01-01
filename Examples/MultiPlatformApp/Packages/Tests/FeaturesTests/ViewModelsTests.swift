@@ -1,8 +1,22 @@
 import Foundation
+import os
 import Testing
 @testable import AuthFeature
 @testable import HomeFeature
+import Core
 import Domain
+
+private final class SpyTracker: AnalyticsTracker {
+    private let storage = OSAllocatedUnfairLock<[AnalyticsEvent]>(initialState: [])
+
+    func track(_ event: AnalyticsEvent) {
+        storage.withLock { $0.append(event) }
+    }
+
+    func events() -> [AnalyticsEvent] {
+        storage.withLock { $0 }
+    }
+}
 
 private actor TestAuthRepo: AuthRepository {
     func login(username: String, password: String) async throws -> AuthSession {
@@ -66,15 +80,17 @@ private actor TestItemRepo: ItemRepository {
 @Suite("Feature ViewModels")
 struct ViewModelsTests {
     @MainActor
-    @Test("LoginViewModel authenticates valid user and invokes callback")
+    @Test("LoginViewModel authenticates valid user, tracks event, and invokes callback")
     func loginViewModelSuccess() async {
         let repo = TestAuthRepo()
         let store = TestTokenStore()
+        let tracker = SpyTracker()
         var signedInUser: User?
 
         let vm = LoginViewModel(
             loginUseCase: LoginUseCase(authRepository: repo, tokenStore: store),
-            registerUseCase: RegisterUseCase(authRepository: repo, tokenStore: store)
+            registerUseCase: RegisterUseCase(authRepository: repo, tokenStore: store),
+            analytics: tracker
         ) { session in
             signedInUser = session.user
         }
@@ -84,16 +100,41 @@ struct ViewModelsTests {
         #expect(signedInUser?.username == "demo")
         #expect(vm.errorMessage == nil)
         #expect(vm.isLoading == false)
+        #expect(tracker.events() == [.loginSucceeded(method: "sign_in")])
     }
 
     @MainActor
-    @Test("HomeViewModel loads, filters, and adds items")
+    @Test("LoginViewModel tracks failure event when credentials are invalid")
+    func loginViewModelFailure() async {
+        let repo = TestAuthRepo()
+        let store = TestTokenStore()
+        let tracker = SpyTracker()
+
+        let vm = LoginViewModel(
+            loginUseCase: LoginUseCase(authRepository: repo, tokenStore: store),
+            registerUseCase: RegisterUseCase(authRepository: repo, tokenStore: store),
+            analytics: tracker
+        ) { _ in }
+
+        vm.password = "wrong"
+        await vm.submit()
+
+        #expect(vm.errorMessage != nil)
+        #expect(tracker.events().count == 1)
+        #expect(tracker.events().first?.name == "auth_login_failed")
+        #expect(tracker.events().first?.properties["method"] == "sign_in")
+    }
+
+    @MainActor
+    @Test("HomeViewModel loads, filters, adds items, and tracks analytics")
     func homeViewModelFlow() async {
         let repo = TestItemRepo()
+        let tracker = SpyTracker()
         let vm = HomeViewModel(
             fetchItemsUseCase: FetchItemsUseCase(repository: repo),
             toggleFavoriteUseCase: ToggleFavoriteUseCase(repository: repo),
-            createItemUseCase: CreateItemUseCase(repository: repo)
+            createItemUseCase: CreateItemUseCase(repository: repo),
+            analytics: tracker
         )
 
         await vm.load()
@@ -107,5 +148,6 @@ struct ViewModelsTests {
         let added = await vm.addItem(title: "Networking", subtitle: "URLSession client", category: "Core")
         #expect(added == true)
         #expect(vm.items.count == 3)
+        #expect(tracker.events() == [.itemAdded(category: "Core")])
     }
 }

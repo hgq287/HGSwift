@@ -18,7 +18,7 @@ let package = Package(
         .library(name: "AppShared", targets: ["AppShared"])
     ],
     dependencies: [
-        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0")
+        .package(url: "https://github.com/groue/GRDB.swift.git", .upToNextMinor(from: "7.12.1"))
     ],
     targets: [
         // Pure business rules and models. No external dependencies.

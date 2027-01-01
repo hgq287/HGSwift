@@ -1,9 +1,11 @@
 import SwiftUI
 import Domain
+import Core
 import DesignSystem
 
 /// Displays a searchable list of items with add and favorite actions.
 public struct HomeView: View {
+    @Environment(\.featureFlags) private var featureFlags
     @Bindable private var viewModel: HomeViewModel
     private let user: User
     private let onSelectItem: (Item) -> Void
@@ -20,6 +22,10 @@ public struct HomeView: View {
         self.viewModel = viewModel
         self.user = user
         self.onSelectItem = onSelectItem
+    }
+
+    private var showsCategories: Bool {
+        featureFlags?.isEnabled(.showItemCategories) ?? FeatureFlag.showItemCategories.defaultValue
     }
 
     public var body: some View {
@@ -59,6 +65,12 @@ public struct HomeView: View {
                                             .font(AppTypography.callout)
                                             .foregroundStyle(AppColors.textSecondary)
                                             .lineLimit(2)
+
+                                        if showsCategories && !item.category.isEmpty {
+                                            Text(item.category)
+                                                .font(AppTypography.caption)
+                                                .foregroundStyle(AppColors.primary)
+                                        }
                                     }
 
                                     Spacer()
@@ -157,6 +169,7 @@ public struct HomeView: View {
             onSelectItem: { _ in }
         )
     }
+    .environment(\.featureFlags, FeatureFlagStore())
 }
 
 private actor PreviewItemRepository: ItemRepository {

@@ -1,0 +1,6 @@
+--swiftversion 6.0
+--indent 4
+--ifdef no-indent
+--maxwidth 140
+--exclude **/.build,**/DerivedData
+--disable sortImports,wrapArguments,wrapMultilineStatementBraces,trailingCommas,redundantSelf,redundantReturn,blankLinesAtStartOfScope,blankLinesAtEndOfScope,blankLinesBetweenScopes,andOperator,hoistPatternLet,conditionalAssignment,unusedArguments,hoistTry,noForceUnwrapInTests,opaqueGenericParameters,environmentEntry,redundantNilInit,spaceAroundOperators

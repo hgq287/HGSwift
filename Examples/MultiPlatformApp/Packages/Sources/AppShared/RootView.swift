@@ -1,5 +1,6 @@
 import SwiftUI
 import Domain
+import Core
 import DesignSystem
 import AuthFeature
 import HomeFeature
@@ -28,6 +29,8 @@ public struct RootView: View {
                 authenticatedShell(user: user)
             }
         }
+        .environment(\.featureFlags, container.featureFlags)
+        .environment(\.analytics, container.analytics)
         .task {
             await container.sessionStore.restore()
         }

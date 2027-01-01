@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint & Drift Check
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SwiftLint and SwiftFormat
+        run: |
+          command -v swiftlint >/dev/null 2>&1 || brew install swiftlint
+          command -v swiftformat >/dev/null 2>&1 || brew install swiftformat
+
+      - name: Run lint checks
+        run: make lint
+
+      - name: Check Examples/MultiPlatformApp matches Template/
+        run: make check-example
+
+  package-tests:
+    name: Package Tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: Template/Packages/.build
+          key: ${{ runner.os }}-spm-template-${{ hashFiles('Template/Packages/Package.resolved', 'Template/Packages/Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-template-
+
+      - name: Run Swift package unit tests
+        run: make test
+
+  app-tests:
+    name: App Build & Tests (macOS + iOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: Examples/MultiPlatformApp/Packages/.build
+          key: ${{ runner.os }}-spm-example-${{ hashFiles('Examples/MultiPlatformApp/Packages/Package.resolved', 'Examples/MultiPlatformApp/Packages/Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-example-
+
+      - name: Generate Xcode project
+        working-directory: Examples/MultiPlatformApp
+        run: xcodegen generate
+
+      - name: Test macOS app
+        working-directory: Examples/MultiPlatformApp
+        run: |
+          xcodebuild test \
+            -project MultiPlatformApp.xcodeproj \
+            -scheme MultiPlatformApp-macOS \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Test iOS app on Simulator
+        working-directory: Examples/MultiPlatformApp
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; ids=[x['udid'] for r,l in sorted(d.items(), reverse=True) for x in l if x.get('isAvailable') and 'iPhone' in x.get('name','')]; print(ids[0])")
+          echo "Using iOS Simulator: $SIM_ID"
+          xcodebuild test \
+            -project MultiPlatformApp.xcodeproj \
+            -scheme MultiPlatformApp-iOS \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            CODE_SIGNING_ALLOWED=NO
+
+  contract-tests:
+    name: Mock & Contract Tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE_APP" ]; then
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+
+      - name: Cache SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: Template/Packages/.build
+          key: ${{ runner.os }}-spm-template-${{ hashFiles('Template/Packages/Package.resolved', 'Template/Packages/Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-template-
+
+      - name: Run mock server smoke tests
+        run: make mock-test
+
+      - name: Run Swift contract tests against ephemeral mock server
+        run: make contract-test

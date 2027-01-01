@@ -104,6 +104,42 @@ func runCommand(_ executable: String, arguments: [String], in directory: URL) ->
     }
 }
 
+let ignoredNames: Set<String> = [
+    ".DS_Store",
+    ".build",
+    ".swiftpm",
+    "DerivedData",
+    "xcuserdata"
+]
+
+func shouldSkip(_ url: URL) -> Bool {
+    let name = url.lastPathComponent
+    return ignoredNames.contains(name) || name.hasSuffix(".xcodeproj")
+}
+
+/// Copies a directory tree while skipping local build caches and Xcode user data.
+func copyTemplateDirectory(from source: URL, to destination: URL, using fm: FileManager) throws {
+    try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+    let entries = try fm.contentsOfDirectory(
+        at: source,
+        includingPropertiesForKeys: [.isDirectoryKey],
+        options: []
+    )
+
+    for entry in entries {
+        if shouldSkip(entry) {
+            continue
+        }
+        let target = destination.appendingPathComponent(entry.lastPathComponent)
+        let isDir = (try? entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        if isDir {
+            try copyTemplateDirectory(from: entry, to: target, using: fm)
+        } else {
+            try fm.copyItem(at: entry, to: target)
+        }
+    }
+}
+
 let fm = FileManager.default
 var options = parseArgs(CommandLine.arguments)
 
@@ -139,7 +175,7 @@ if fm.fileExists(atPath: destinationURL.path) {
 
 do {
     try fm.createDirectory(at: outputBaseURL, withIntermediateDirectories: true)
-    try fm.copyItem(at: templateURL, to: destinationURL)
+    try copyTemplateDirectory(from: templateURL, to: destinationURL, using: fm)
 } catch {
     fputs("Error copying template: \(error.localizedDescription)\n", stderr)
     exit(1)
@@ -153,14 +189,13 @@ let replacements: [(String, String)] = [
     ("TPLCopyright", copyright)
 ]
 
-let ignoredNames: Set<String> = [".DS_Store", ".build", ".swiftpm", "DerivedData", "xcuserdata"]
 let binaryExtensions: Set<String> = ["png", "jpg", "jpeg", "icns", "pdf", "sqlite"]
 
 var directoriesToRename: [URL] = []
 
 if let enumerator = fm.enumerator(at: destinationURL, includingPropertiesForKeys: [.isDirectoryKey]) {
     for case let fileURL as URL in enumerator {
-        if ignoredNames.contains(fileURL.lastPathComponent) {
+        if shouldSkip(fileURL) {
             enumerator.skipDescendants()
             continue
         }

@@ -23,16 +23,19 @@ public final class LoginViewModel {
     private let registerUseCase: RegisterUseCase
     private let onAuthenticated: @MainActor (AuthSession) -> Void
     private let logger: AppLogger
+    private let analytics: any AnalyticsTracker
 
     public init(
         loginUseCase: LoginUseCase,
         registerUseCase: RegisterUseCase,
         logger: AppLogger = AppLogger(category: .auth),
+        analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
         onAuthenticated: @escaping @MainActor (AuthSession) -> Void
     ) {
         self.loginUseCase = loginUseCase
         self.registerUseCase = registerUseCase
         self.logger = logger
+        self.analytics = analytics
         self.onAuthenticated = onAuthenticated
     }
 
@@ -40,6 +43,8 @@ public final class LoginViewModel {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
+
+        let method = mode == .signIn ? "sign_in" : "sign_up"
 
         do {
             let session: AuthSession
@@ -50,10 +55,12 @@ public final class LoginViewModel {
                 session = try await registerUseCase.execute(username: username, email: email, password: password)
             }
             logger.info("Authenticated user \(session.user.username)")
+            analytics.track(.loginSucceeded(method: method))
             onAuthenticated(session)
         } catch {
             errorMessage = error.localizedDescription
             logger.warning("Authentication failed: \(error.localizedDescription)")
+            analytics.track(.loginFailed(method: method, reason: error.localizedDescription))
         }
     }
 }

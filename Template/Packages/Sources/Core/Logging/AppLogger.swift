@@ -4,6 +4,7 @@ import os
 /// Log categories used to filter output in Console.app and Xcode.
 public enum LogCategory: String, Sendable {
     case app
+    case analytics
     case auth
     case network
     case storage

@@ -26,17 +26,20 @@ public final class HomeViewModel {
     private let toggleFavoriteUseCase: ToggleFavoriteUseCase
     private let createItemUseCase: CreateItemUseCase
     private let logger: AppLogger
+    private let analytics: any AnalyticsTracker
 
     public init(
         fetchItemsUseCase: FetchItemsUseCase,
         toggleFavoriteUseCase: ToggleFavoriteUseCase,
         createItemUseCase: CreateItemUseCase,
-        logger: AppLogger = AppLogger(category: .ui)
+        logger: AppLogger = AppLogger(category: .ui),
+        analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
     ) {
         self.fetchItemsUseCase = fetchItemsUseCase
         self.toggleFavoriteUseCase = toggleFavoriteUseCase
         self.createItemUseCase = createItemUseCase
         self.logger = logger
+        self.analytics = analytics
     }
 
     public func load(forceRefresh: Bool = false) async {
@@ -71,6 +74,7 @@ public final class HomeViewModel {
                 category: category
             )
             items.insert(created, at: 0)
+            analytics.track(.itemAdded(category: created.category))
             return true
         } catch {
             errorMessage = error.localizedDescription

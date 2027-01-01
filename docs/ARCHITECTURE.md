@@ -23,14 +23,14 @@ HGSwift follows **Clean Architecture** enforced by **local Swift Packages**. Bec
 ┌──────────────┐                        ┌────────────────┐
 │     Core     │───────────────────────▶│     Domain     │
 │ (HTTP, Logs, │                        │ (Entities,     │
-│  AppConfig)  │                        │  Protocols,    │
-└──────────────┘                        │  Use Cases)    │
-                                        └────────────────┘
+│  Flags,      │                        │  Protocols,    │
+│  Analytics)  │                        │  Use Cases)    │
+└──────────────┘                        └────────────────┘
 ```
 
 ### Dependency Rule
 - **Domain** has zero dependencies. It holds plain Swift entities, `AppError`, repository protocols, and use cases.
-- **Core** depends only on `Domain`. It provides `AppConfig`, `AppLogger`, and `URLSessionHTTPClient`.
+- **Core** depends only on `Domain`. It provides `AppConfig`, `AppLogger`, `URLSessionHTTPClient`, `FeatureFlagStore`, and `AnalyticsTracker`.
 - **Data** depends on `Domain`, `Core`, and `GRDB`. It implements repository protocols, maps DTOs to domain entities, and talks to SQLite and the Keychain.
 - **DesignSystem** depends only on `SwiftUI`. It holds semantic colors, spacing, typography, and reusable controls.
 - **Features** (`AuthFeature`, `HomeFeature`, `SettingsFeature`) depend on `Domain`, `Core`, and `DesignSystem`. They **never** import `Data`.
@@ -40,9 +40,9 @@ HGSwift follows **Clean Architecture** enforced by **local Swift Packages**. Bec
 
 `DependencyContainer` builds the entire dependency graph once at app launch:
 - `DependencyContainer.makeDefault(config:)` picks `.mock` or `.live` based on `API_ENVIRONMENT` from `.xcconfig`.
-- `DependencyContainer.live(config:)` wires `URLSessionHTTPClient`, `KeychainTokenStore`, and on-disk GRDB `DatabaseManager`.
+- `DependencyContainer.live(config:)` wires `URLSessionHTTPClient`, `KeychainTokenStore`, on-disk GRDB `DatabaseManager`, `FeatureFlagStore`, and `CompositeAnalyticsTracker`.
 - `DependencyContainer.mock(config:)` wires `MockAuthRepository`, `MockItemRepository`, and `InMemoryTokenStore` so the app works offline out of the box.
-- `DependencyContainer.preview()` uses an in-memory database and zero-delay mocks for fast Xcode Previews.
+- `DependencyContainer.preview()` uses an in-memory database, in-memory flag overrides, `NoOpAnalyticsTracker`, and zero-delay mocks for fast Xcode Previews.
 
 There are no singletons anywhere in the codebase.
 
@@ -51,6 +51,24 @@ There are no singletons anywhere in the codebase.
 - `SessionStore` (`@Observable @MainActor`) owns the top-level auth state: `.restoring`, `.unauthenticated`, or `.authenticated(User)`.
 - `AppRouter` (`@Observable @MainActor`) owns the active tab (`AppTab`), `NavigationPath`, and deep-link handling (`handle(url:)`).
 - Views stay dumb: they pass user actions up to their view model or router callbacks.
+
+## Feature Flags
+
+Feature flags live in `Core/FeatureFlags/` with zero third-party SDK dependencies:
+- **Typed keys:** Define flags as static `FeatureFlag` values (such as `.showItemCategories`) with a built-in default and description.
+- **Layered precedence:** `FeatureFlagStore` resolves values in order:
+  1. **Local override** (`FeatureFlagOverrideStore` — `UserDefaultsFeatureFlagOverrideStore` in app runs, `InMemoryFeatureFlagOverrideStore` in tests/previews).
+  2. **Remote provider** (`FeatureFlagProvider` — plug in LaunchDarkly, Firebase Remote Config, or your own API).
+  3. **Built-in default** (`flag.defaultValue`).
+- **SwiftUI integration:** `RootView` injects `container.featureFlags` via `.environment(\.featureFlags, ...)`. Because `FeatureFlagStore` is `@Observable`, changing an override updates views immediately (ready for a future Debug menu).
+
+## Analytics
+
+Analytics lives in `Core/Analytics/` behind the `AnalyticsTracker` protocol:
+- **Typed events:** `AnalyticsEvent` carries a name and string properties, with static helpers like `.loginSucceeded(method:)`, `.loginFailed(method:reason:)`, and `.itemAdded(category:)`.
+- **Privacy filter:** `AnalyticsPrivacyFilter` automatically strips sensitive keys (such as `token`, `password`, `email`, `secret`, `api_key`, `authorization`) before events reach any tracker.
+- **Composable backends:** `CompositeAnalyticsTracker` sanitizes events once and fans them out to any list of trackers (`ConsoleAnalyticsTracker` by default, plus any vendor SDK you add in `DependencyContainer`). Previews and tests use `NoOpAnalyticsTracker`.
+- **Clean boundaries:** Features depend only on the `AnalyticsTracker` protocol, never on a concrete analytics vendor.
 
 ## Networking
 
@@ -76,10 +94,16 @@ Build settings live in `configs/`:
 
 `AppConfig.fromBundle()` reads these values from `Info.plist` with safe fallbacks and zero force-unwraps.
 
+## CI, Linting & Template Drift Check
+
+- **GitHub Actions (`.github/workflows/ci.yml`):** Runs four jobs on macOS: linting + example drift check, Swift package unit tests, XcodeGen + macOS/iOS Simulator app tests, and mock/contract tests on an ephemeral port. Generated projects get their own `.github/workflows/ci.yml`.
+- **Lint & Format:** Shared `.swiftlint.yml` and `.swiftformat` configs power `make lint` and `make format`.
+- **Drift check:** `scripts/sync-example.sh` renders `Template/` through the same rules as `installer.swift` and diffs it against `Examples/MultiPlatformApp`. Run `make check-example` to verify or `make sync-example` to update.
+
 ## Concurrency & Testing Conventions
 
 - All packages compile in **Swift 6** language mode.
 - Domain models and errors are `Sendable` value types.
 - Storage and stateful mocks are `actor`s.
-- View models, `SessionStore`, and `AppRouter` are `@Observable @MainActor`.
+- View models, `SessionStore`, `AppRouter`, and `FeatureFlagStore` are `@Observable @MainActor`.
 - Package tests use **Swift Testing** (`import Testing`) and run with `cd Packages && swift test`.
